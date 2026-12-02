@@ -40,9 +40,41 @@ export async function fetchYoutubePlaylistById(
 }
 
 export async function searchYoutubeVideoId(apiKey: string, query: string): Promise<string | null> {
-  const res = await fetch(
-    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=1&q=${encodeURIComponent(query)}&key=${apiKey}`
-  );
-  const data = await res.json();
-  return data.items?.[0]?.id?.videoId || null;
+  // 1. Se tiver chave oficial do Google configurada, usa a API oficial
+  if (apiKey && apiKey.trim().length > 10) {
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=1&q=${encodeURIComponent(query)}&key=${apiKey.trim()}`
+      );
+      const data = await res.json();
+      if (data.items?.[0]?.id?.videoId) {
+        return data.items[0].id.videoId;
+      }
+    } catch {
+      // Continua para o fallback público abaixo
+    }
+  }
+
+  // 2. Fallback automático sem precisar de chave API (via Piped/Invidious)
+  const mirrors = [
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.tokhmi.xyz',
+    'https://api.piped.projectsegfau.lt',
+  ];
+
+  for (const base of mirrors) {
+    try {
+      const res = await fetch(`${base}/search?q=${encodeURIComponent(query)}&filter=music_songs`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const firstUrl: string | undefined = data.items?.[0]?.url;
+      if (firstUrl && firstUrl.includes('v=')) {
+        return firstUrl.split('v=')[1].split('&')[0];
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
 }

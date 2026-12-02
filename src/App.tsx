@@ -50,29 +50,25 @@ export default function App() {
     prevTrack,
   } = usePlayerStore();
 
-  // Login por e-mail
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
 
-  // Navegação e telas
   const [tab, setTab] = useState<'home' | 'library' | 'settings'>('home');
   const [openPlaylistId, setOpenPlaylistId] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [fullPlayerOpen, setFullPlayerOpen] = useState(false);
 
-  // Importação via URL
   const [shareUrl, setShareUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'ok'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
-  // Chaves API
   const [ytKeyInput, setYtKeyInput] = useState(youtubeApiKey);
   const [spIdInput, setSpIdInput] = useState(spotifyClientId);
   const [spSecretInput, setSpSecretInput] = useState(spotifyClientSecret);
 
   const activePlaylist = playlists.find((p) => p.id === openPlaylistId) || null;
 
-  // Tela de Login Minimalista (sem nome pré-preenchido)
   if (!user) {
     return (
       <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col justify-between p-6">
@@ -84,7 +80,7 @@ export default function App() {
             </div>
             <h1 className="text-3xl font-bold tracking-tight">AngelPlay</h1>
             <p className="text-sm text-zinc-400">
-              Entre com seu e-mail para sincronizar suas playlists do Spotify e YouTube Music.
+              Entre com seu e-mail para sincronizar suas músicas e playlists do Spotify e YouTube Music.
             </p>
           </div>
 
@@ -120,16 +116,20 @@ export default function App() {
           </form>
         </div>
 
-        <p className="text-center text-xs text-zinc-600">AngelPlay • v1.2</p>
+        <p className="text-center text-xs text-zinc-600">AngelPlay • v1.3</p>
       </div>
     );
   }
 
   const handleImportUrl = async (urlToSync = shareUrl) => {
     const cleanUrl = urlToSync.trim();
-    if (!cleanUrl) return;
+    if (!cleanUrl) {
+      setModalError('Cole um link antes de clicar em sincronizar.');
+      return;
+    }
     setLoading(true);
     setFeedback(null);
+    setModalError(null);
 
     try {
       if (cleanUrl.includes('spotify.com')) {
@@ -139,10 +139,10 @@ export default function App() {
         setTab('library');
         setShareUrl('');
         setShowImportModal(false);
-        setFeedback({ type: 'ok', text: `"${pl.name}" sincronizada do Spotify.` });
+        setFeedback({ type: 'ok', text: `"${pl.name}" sincronizada com sucesso!` });
       } else if (cleanUrl.includes('youtube.com') || cleanUrl.includes('youtu.be') || cleanUrl.startsWith('PL')) {
         if (!youtubeApiKey) {
-          throw new Error('Adicione sua YouTube API Key na aba Ajustes antes de importar.');
+          throw new Error('Adicione sua YouTube API Key na aba Ajustes antes de importar links do YouTube.');
         }
         const match = cleanUrl.match(/[?&]list=([^&]+)/);
         const listId = match ? match[1] : cleanUrl;
@@ -160,11 +160,12 @@ export default function App() {
         setTab('library');
         setShareUrl('');
         setShowImportModal(false);
-        setFeedback({ type: 'ok', text: `"${fullPl.name}" sincronizada do YouTube Music.` });
+        setFeedback({ type: 'ok', text: `"${fullPl.name}" sincronizada do YouTube Music!` });
       } else {
-        throw new Error('Cole um link de compartilhamento válido do Spotify ou YouTube Music.');
+        throw new Error('Link não reconhecido. Use um link de compartilhamento do Spotify ou YouTube Music.');
       }
     } catch (err: any) {
+      setModalError(err.message);
       setFeedback({ type: 'error', text: err.message });
     } finally {
       setLoading(false);
@@ -177,7 +178,7 @@ export default function App() {
       return;
     }
     if (!youtubeApiKey) {
-      setFeedback({ type: 'error', text: 'Configure a YouTube API Key em Ajustes para reproduzir faixas.' });
+      setFeedback({ type: 'error', text: 'Configure a YouTube API Key em Ajustes para reproduzir o áudio.' });
       return;
     }
     setLoading(true);
@@ -195,7 +196,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col pb-36 select-none">
-      {/* Player Oculto de Áudio */}
       {currentTrack?.youtubeVideoId && isPlaying && (
         <iframe
           className="hidden"
@@ -205,8 +205,7 @@ export default function App() {
         />
       )}
 
-      {/* Notificação discreta */}
-      {feedback && (
+      {feedback && !showImportModal && (
         <div
           onClick={() => setFeedback(null)}
           className={`mx-4 mt-3 px-4 py-2.5 rounded-xl text-xs font-medium cursor-pointer ${
@@ -219,7 +218,6 @@ export default function App() {
         </div>
       )}
 
-      {/* TELA 1: INÍCIO (Estilo Liner) */}
       {tab === 'home' && !activePlaylist && (
         <main className="flex-1 px-5 pt-6 max-w-xl w-full mx-auto space-y-7">
           <header className="flex items-center justify-between">
@@ -228,14 +226,16 @@ export default function App() {
               <h1 className="text-2xl font-bold tracking-tight">Ouvir agora</h1>
             </div>
             <button
-              onClick={() => setShowImportModal(true)}
+              onClick={() => {
+                setModalError(null);
+                setShowImportModal(true);
+              }}
               className="px-3.5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold flex items-center gap-1.5 text-orange-400"
             >
               <Plus className="w-4 h-4" /> Importar URL
             </button>
           </header>
 
-          {/* Atalhos Rápidos das Playlists (Grid 2 colunas estilo Liner) */}
           {playlists.length > 0 ? (
             <>
               <section className="grid grid-cols-2 gap-2.5">
@@ -254,7 +254,6 @@ export default function App() {
                 ))}
               </section>
 
-              {/* Destaques / Sincronizadas recentemente */}
               <section className="space-y-3">
                 <h2 className="text-base font-bold">Sincronizadas recentemente</h2>
                 <div className="flex gap-3.5 overflow-x-auto pb-2">
@@ -289,23 +288,25 @@ export default function App() {
                 <Link2 className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold">Nenhuma playlist importada</p>
+                <p className="text-sm font-semibold">Nenhuma música ou playlist importada</p>
                 <p className="text-xs text-zinc-500 max-w-xs mx-auto">
                   Toque em "Importar URL" e cole o link de compartilhamento do Spotify ou YouTube Music.
                 </p>
               </div>
               <button
-                onClick={() => setShowImportModal(true)}
+                onClick={() => {
+                  setModalError(null);
+                  setShowImportModal(true);
+                }}
                 className="px-5 py-2.5 rounded-full bg-orange-500 text-zinc-950 font-bold text-xs"
               >
-                Colar link de playlist
+                Colar link agora
               </button>
             </div>
           )}
         </main>
       )}
 
-      {/* TELA 2: BIBLIOTECA & DETALHE DA PLAYLIST (Estilo Liner) */}
       {tab === 'library' && (
         <main className="flex-1 px-5 pt-6 max-w-xl w-full mx-auto">
           {!activePlaylist ? (
@@ -313,9 +314,12 @@ export default function App() {
               <header className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold tracking-tight">Sua Biblioteca</h1>
                 <button
-                  onClick={() => setShowImportModal(true)}
+                  onClick={() => {
+                    setModalError(null);
+                    setShowImportModal(true);
+                  }}
                   className="w-9 h-9 rounded-full bg-orange-500 text-zinc-950 flex items-center justify-center"
-                  aria-label="Adicionar playlist"
+                  aria-label="Adicionar"
                 >
                   <Plus className="w-5 h-5" />
                 </button>
@@ -336,7 +340,7 @@ export default function App() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold truncate">{pl.name}</p>
                       <p className="text-xs text-zinc-500 capitalize">
-                        Playlist • {pl.source} • {pl.tracks.length} músicas
+                        {pl.source} • {pl.tracks.length} {pl.tracks.length === 1 ? 'música' : 'músicas'}
                       </p>
                     </div>
                   </button>
@@ -344,7 +348,6 @@ export default function App() {
               </div>
             </div>
           ) : (
-            /* Visualização interna da Playlist estilo Liner */
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <button
@@ -374,7 +377,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Capa Central + Título + Botão Play Redondo */}
               <div className="flex flex-col items-center text-center space-y-3">
                 <img
                   src={activePlaylist.coverUrl}
@@ -384,7 +386,8 @@ export default function App() {
                 <div className="space-y-1">
                   <h2 className="text-xl font-bold">{activePlaylist.name}</h2>
                   <p className="text-xs text-zinc-400 uppercase tracking-wider">
-                    {activePlaylist.source} • {activePlaylist.tracks.length} músicas
+                    {activePlaylist.source} • {activePlaylist.tracks.length}{' '}
+                    {activePlaylist.tracks.length === 1 ? 'música' : 'músicas'}
                   </p>
                 </div>
 
@@ -411,7 +414,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Lista limpa de faixas */}
               <div className="space-y-1 pt-2">
                 {activePlaylist.tracks.map((track, index) => {
                   const isCurrent = currentTrack?.id === track.id;
@@ -442,7 +444,6 @@ export default function App() {
         </main>
       )}
 
-      {/* TELA 3: AJUSTES & PERFIL */}
       {tab === 'settings' && (
         <main className="flex-1 px-5 pt-6 max-w-xl w-full mx-auto space-y-6">
           <h1 className="text-2xl font-bold tracking-tight">Ajustes</h1>
@@ -463,7 +464,7 @@ export default function App() {
           <div className="p-4 rounded-2xl bg-zinc-900 space-y-3.5">
             <h2 className="text-sm font-semibold text-orange-400">Chaves das APIs</h2>
             <div className="space-y-1">
-              <label className="text-xs text-zinc-400">YouTube Data API v3 Key</label>
+              <label className="text-xs text-zinc-400">YouTube Data API v3 Key (para áudio e playlists YT)</label>
               <input
                 type="password"
                 value={ytKeyInput}
@@ -474,7 +475,7 @@ export default function App() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-zinc-400">Spotify Client ID</label>
+              <label className="text-xs text-zinc-400">Spotify Client ID (opcional — para playlists completas)</label>
               <input
                 type="text"
                 value={spIdInput}
@@ -485,7 +486,7 @@ export default function App() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-zinc-400">Spotify Client Secret</label>
+              <label className="text-xs text-zinc-400">Spotify Client Secret (opcional)</label>
               <input
                 type="password"
                 value={spSecretInput}
@@ -510,7 +511,7 @@ export default function App() {
             <div className="flex items-center gap-2">
               <Code2 className="w-4 h-4 text-orange-400" />
               <span>
-                Desenvolvido por <strong className="text-zinc-200">Angelino Moreira</strong> • v1.2
+                Desenvolvido por <strong className="text-zinc-200">Angelino Moreira</strong> • v1.3
               </span>
             </div>
             <a href="https://github.com/Angelino85" target="_blank" rel="noreferrer" className="text-orange-400">
@@ -520,12 +521,12 @@ export default function App() {
         </main>
       )}
 
-      {/* MODAL DE IMPORTAR URL DE COMPARTILHAMENTO */}
+      {/* MODAL DE IMPORTAR URL */}
       {showImportModal && (
-        <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-md rounded-3xl bg-zinc-900 border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Importar Playlist por URL</h3>
+              <h3 className="text-base font-bold">Importar por URL</h3>
               <button onClick={() => setShowImportModal(false)} className="text-xs text-zinc-400">
                 Fechar
               </button>
@@ -533,26 +534,41 @@ export default function App() {
             <p className="text-xs text-zinc-400">
               No Spotify ou YouTube Music, toque em <strong>Compartilhar &gt; Copiar link</strong> e cole abaixo:
             </p>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300 space-y-2">
+                <p>{modalError}</p>
+                <button
+                  onClick={() => {
+                    setShowImportModal(false);
+                    setTab('settings');
+                  }}
+                  className="underline font-semibold text-orange-400"
+                >
+                  Ir para Ajustes agora
+                </button>
+              </div>
+            )}
+
             <input
-              type="url"
+              type="text"
               autoFocus
               value={shareUrl}
               onChange={(e) => setShareUrl(e.target.value)}
-              placeholder="https://open.spotify.com/playlist/..."
+              placeholder="Cole o link do Spotify ou YouTube Music..."
               className="w-full px-3.5 py-3 rounded-xl bg-zinc-950 border border-zinc-800 text-sm outline-none focus:border-orange-500"
             />
             <button
               onClick={() => handleImportUrl()}
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-orange-500 text-zinc-950 font-bold text-sm"
+              className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-50 text-zinc-950 font-bold text-sm"
             >
-              {loading ? 'Sincronizando...' : 'Sincronizar Playlist'}
+              {loading ? 'Sincronizando...' : 'Sincronizar'}
             </button>
           </div>
         </div>
       )}
 
-      {/* TELA CHEIA NOW PLAYING (Ao clicar no Mini-Player) */}
       {fullPlayerOpen && currentTrack && (
         <div className="fixed inset-0 z-50 bg-zinc-950 flex flex-col justify-between p-6">
           <div className="flex items-center justify-between">
@@ -577,10 +593,7 @@ export default function App() {
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <button
-                onClick={toggleShuffle}
-                className={shuffle ? 'text-orange-400' : 'text-zinc-500'}
-              >
+              <button onClick={toggleShuffle} className={shuffle ? 'text-orange-400' : 'text-zinc-500'}>
                 <Shuffle className="w-5 h-5" />
               </button>
               <button onClick={prevTrack} className="text-zinc-100">
@@ -595,22 +608,16 @@ export default function App() {
               <button onClick={nextTrack} className="text-zinc-100">
                 <SkipForward className="w-8 h-8 fill-current" />
               </button>
-              <button
-                onClick={toggleRepeat}
-                className={repeat ? 'text-orange-400' : 'text-zinc-500'}
-              >
+              <button onClick={toggleRepeat} className={repeat ? 'text-orange-400' : 'text-zinc-500'}>
                 <Repeat className="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          <div className="text-center text-xs text-zinc-600">
-            Fila: {queue.length} músicas
-          </div>
+          <div className="text-center text-xs text-zinc-600">Fila: {queue.length} músicas</div>
         </div>
       )}
 
-      {/* MINI-PLAYER ACOPLADO ACIMA DA BARRA INFERIOR */}
       {currentTrack && !fullPlayerOpen && (
         <div
           onClick={() => setFullPlayerOpen(true)}
@@ -628,10 +635,7 @@ export default function App() {
             </div>
           </div>
 
-          <div
-            className="flex items-center gap-1 shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
             <button onClick={togglePlay} className="p-2 text-zinc-100">
               {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
             </button>
@@ -642,7 +646,6 @@ export default function App() {
         </div>
       )}
 
-      {/* BARRA DE NAVEGAÇÃO INFERIOR ESTILO LINER */}
       <nav className="fixed bottom-0 inset-x-0 z-30 bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-900 h-15 flex items-center justify-around max-w-xl mx-auto">
         <button
           onClick={() => {

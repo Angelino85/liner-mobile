@@ -208,13 +208,9 @@ export default function App() {
     }
   };
 
-  const handlePlay = async (track: Track, listContext: Track[]) => {
+    const handlePlay = async (track: Track, listContext: Track[]) => {
     if (track.youtubeVideoId) {
       playTrack(track, listContext);
-      return;
-    }
-    if (!youtubeApiKey) {
-      setFeedback({ type: 'error', text: 'Configure a YouTube API Key em Ajustes para reproduzir o áudio.' });
       return;
     }
     setLoading(true);
@@ -223,12 +219,13 @@ export default function App() {
       if (videoId) {
         playTrack({ ...track, youtubeVideoId: videoId }, listContext);
       } else {
-        setFeedback({ type: 'error', text: 'Áudio não localizado para esta música.' });
+        setFeedback({ type: 'error', text: 'Áudio não localizado. Tente adicionar uma YouTube API Key em Ajustes.' });
       }
     } finally {
       setLoading(false);
     }
   };
+
 
   const handleStartMyWave = () => {
     if (allSavedTracks.length === 0) {

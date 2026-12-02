@@ -19,9 +19,48 @@ async function getSpotifyAppToken(clientId: string, clientSecret: string): Promi
     },
     body: 'grant_type=client_credentials',
   });
-  if (!res.ok) throw new Error('Falha ao autenticar no Spotify. Verifique Client ID e Secret em Ajustes.');
+  if (!res.ok) throw new Error('Client ID ou Client Secret do Spotify inválidos.');
   const data = await res.json();
   return data.access_token;
+}
+
+async function importViaPublicOEmbed(shareUrl: string, parsed: { type: string; id: string }): Promise<Playlist> {
+  const cleanUrl = `https://open.spotify.com/${parsed.type}/${parsed.id}`;
+  const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(cleanUrl)}`);
+  if (!res.ok) {
+    throw new Error('Não foi possível ler este link do Spotify. Verifique se ele é público.');
+  }
+  const data = await res.json();
+  const cover = data.thumbnail_url || 'https://placehold.co/300x300/18181b/f97316?text=Spotify';
+  const rawTitle: string = data.title || 'Faixa do Spotify';
+
+  if (parsed.type === 'track') {
+    const parts = rawTitle.split(' - ');
+    const title = parts[0]?.trim() || rawTitle;
+    const artist = parts.slice(1).join(' - ').trim() || 'Spotify';
+
+    const track: Track = {
+      id: parsed.id,
+      title,
+      artist,
+      album: 'Spotify',
+      coverUrl: cover,
+      source: 'spotify',
+    };
+
+    return {
+      id: `sp-track-${parsed.id}`,
+      name: `${title} • Single`,
+      coverUrl: cover,
+      source: 'spotify',
+      shareUrl,
+      tracks: [track],
+    };
+  }
+
+  throw new Error(
+    'Para importar todas as faixas de uma playlist/álbum do Spotify, adicione seu Client ID e Secret na aba Ajustes.'
+  );
 }
 
 export async function importSpotifyPlaylistByUrl(
@@ -31,15 +70,16 @@ export async function importSpotifyPlaylistByUrl(
 ): Promise<Playlist> {
   const parsed = parseSpotifyUrl(shareUrl);
   if (!parsed) {
-    throw new Error('Link do Spotify inválido. Use um link de música, álbum ou playlist.');
+    throw new Error('Link do Spotify inválido. Cole um link de música, álbum ou playlist.');
   }
+
+  // Se não houver chaves configuradas, usa o modo direto sem chave para faixas
   if (!clientId || !clientSecret) {
-    throw new Error('Configure seu Spotify Client ID e Client Secret na aba Ajustes primeiro.');
+    return importViaPublicOEmbed(shareUrl, parsed);
   }
 
   const token = await getSpotifyAppToken(clientId, clientSecret);
 
-  // Caso 1: Link de Música Individual (/track/)
   if (parsed.type === 'track') {
     const res = await fetch(`https://api.spotify.com/v1/tracks/${parsed.id}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -66,7 +106,6 @@ export async function importSpotifyPlaylistByUrl(
     };
   }
 
-  // Caso 2: Link de Álbum (/album/)
   if (parsed.type === 'album') {
     const res = await fetch(`https://api.spotify.com/v1/albums/${parsed.id}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -94,7 +133,6 @@ export async function importSpotifyPlaylistByUrl(
     };
   }
 
-  // Caso 3: Link de Playlist (/playlist/)
   const res = await fetch(`https://api.spotify.com/v1/playlists/${parsed.id}`, {
     headers: { Authorization: `Bearer ${token}` },
   });

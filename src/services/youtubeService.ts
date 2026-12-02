@@ -32,7 +32,8 @@ export async function fetchYoutubePlaylistById(
       name: item.snippet.title,
       coverUrl: item.snippet.thumbnails?.high?.url || '',
       source: 'youtube',
-      trackCount: item.contentDetails?.itemCount || tracks.length,
+      shareUrl: `https://music.youtube.com/playlist?list=${item.id}`,
+      tracks,
     },
     tracks,
   };
